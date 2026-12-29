@@ -1,11 +1,13 @@
 #!/bin/bash
 
+set -eu
+
 # An agentic harness for Claude or Copilot to port code from one project to another.
 
 SESSION_NAME_BASE="portgrid"
 SESSION_NAME="$SESSION_NAME_BASE"
-PARENT_DIR="$1"
-PROMPT_FILE="$2"
+PARENT_DIR="${1:-}"
+PROMPT_FILE="${2:-}"
 AGENT_CMD="${3:-claude}"
 AGENT_BIN="${AGENT_CMD%% *}"
 
@@ -55,7 +57,7 @@ fi
 if tmux has-session -t "$SESSION_NAME" 2>/dev/null; then
     echo "Warning: tmux session '$SESSION_NAME' already exists."
     while true; do
-        read -r -p "Create a new session with an incremented name? [y/N]: " create_new
+        read -r -p "Create a new session with an incremented name? [y/N]: " create_new || true
         case "$create_new" in
         [yY] | [yY][eE][sS])
             suffix=1
@@ -99,7 +101,7 @@ send_prompt_when_copilot_ready() {
 
         if printf '%s\n' "$pane_snapshot" | grep -Fq "Copilot"; then
             if [ "$pane_snapshot" = "$last_snapshot" ]; then
-                ((stable_count++))
+                stable_count=$((stable_count + 1))
             else
                 stable_count=0
                 last_snapshot="$pane_snapshot"
@@ -114,7 +116,7 @@ send_prompt_when_copilot_ready() {
         fi
 
         sleep "$PORTGRID_WAIT_INTERVAL_SEC"
-        ((checks++))
+        checks=$((checks + 1))
     done
 
     tmux load-buffer "$PROMPT_FILE"

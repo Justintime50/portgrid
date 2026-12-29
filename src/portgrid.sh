@@ -12,7 +12,7 @@ AGENT_BIN="${AGENT_CMD%% *}"
 # Copilot startup wait tuning (override via environment variables)
 PORTGRID_WAIT_TIMEOUT_SEC="${PORTGRID_WAIT_TIMEOUT_SEC:-20}"
 PORTGRID_WAIT_INTERVAL_SEC="${PORTGRID_WAIT_INTERVAL_SEC:-0.25}"
-PORTGRID_READY_STABLE_POLLS=3
+PORTGRID_READY_STABLE_POLLS="${PORTGRID_READY_STABLE_POLLS:-3}"
 
 # Usage information
 if [ $# -lt 2 ]; then
@@ -140,8 +140,8 @@ launch_agent_in_window() {
 # Create new tmux session with first window
 FIRST_DIR="${SUBDIRS[0]}"
 FIRST_REPO_DIR="$PARENT_DIR/$FIRST_DIR"
-tmux new-session -d -s "$SESSION_NAME" -n "$FIRST_DIR"
-launch_agent_in_window "$SESSION_NAME:$FIRST_DIR" "$FIRST_REPO_DIR"
+TARGET="$(tmux new-session -d -P -F '#{pane_id}' -s "$SESSION_NAME" -n "$FIRST_DIR")"
+launch_agent_in_window "$TARGET" "$FIRST_REPO_DIR"
 
 # Create additional windows for remaining subdirectories
 for i in "${!SUBDIRS[@]}"; do
@@ -151,8 +151,8 @@ for i in "${!SUBDIRS[@]}"; do
 
     SUBDIR="${SUBDIRS[$i]}"
     REPO_DIR="$PARENT_DIR/$SUBDIR"
-    tmux new-window -t "$SESSION_NAME" -n "$SUBDIR"
-    launch_agent_in_window "$SESSION_NAME:$SUBDIR" "$REPO_DIR"
+    TARGET="$(tmux new-window -P -F '#{pane_id}' -t "$SESSION_NAME" -n "$SUBDIR")"
+    launch_agent_in_window "$TARGET" "$REPO_DIR"
 done
 
 # Attach to the tmux session

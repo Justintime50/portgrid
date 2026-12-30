@@ -15,6 +15,7 @@ jobs:
           commit_email: 39606064+Justintime50@users.noreply.github.com
           homebrew_owner: Justintime50
           homebrew_tap: homebrew-formulas
+          depends_on: '"tmux"'
           install: bin.install "src/portgrid.sh" => "portgrid"
           github_token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           update_readme_table: true

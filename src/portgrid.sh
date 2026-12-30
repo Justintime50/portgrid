@@ -1,18 +1,20 @@
 #!/bin/bash
 
+set -eu
+
 # An agentic harness for Claude or Copilot to port code from one project to another.
 
 SESSION_NAME_BASE="portgrid"
 SESSION_NAME="$SESSION_NAME_BASE"
-PARENT_DIR="$1"
-PROMPT_FILE="$2"
+PARENT_DIR="${1:-}"
+PROMPT_FILE="${2:-}"
 AGENT_CMD="${3:-claude}"
 AGENT_BIN="${AGENT_CMD%% *}"
 
 # Copilot startup wait tuning (override via environment variables)
 PORTGRID_WAIT_TIMEOUT_SEC="${PORTGRID_WAIT_TIMEOUT_SEC:-20}"
 PORTGRID_WAIT_INTERVAL_SEC="${PORTGRID_WAIT_INTERVAL_SEC:-0.25}"
-PORTGRID_READY_STABLE_POLLS=3
+PORTGRID_READY_STABLE_POLLS="${PORTGRID_READY_STABLE_POLLS:-3}"
 
 # Usage information
 if [ $# -lt 2 ]; then
@@ -55,7 +57,7 @@ fi
 if tmux has-session -t "$SESSION_NAME" 2>/dev/null; then
     echo "Warning: tmux session '$SESSION_NAME' already exists."
     while true; do
-        read -r -p "Create a new session with an incremented name? [y/N]: " create_new
+        read -r -p "Create a new session with an incremented name? [y/N]: " create_new || true
         case "$create_new" in
         [yY] | [yY][eE][sS])
             suffix=1
@@ -99,7 +101,7 @@ send_prompt_when_copilot_ready() {
 
         if printf '%s\n' "$pane_snapshot" | grep -Fq "Copilot"; then
             if [ "$pane_snapshot" = "$last_snapshot" ]; then
-                ((stable_count++))
+                stable_count=$((stable_count + 1))
             else
                 stable_count=0
                 last_snapshot="$pane_snapshot"
@@ -114,7 +116,7 @@ send_prompt_when_copilot_ready() {
         fi
 
         sleep "$PORTGRID_WAIT_INTERVAL_SEC"
-        ((checks++))
+        checks=$((checks + 1))
     done
 
     tmux load-buffer "$PROMPT_FILE"
@@ -140,8 +142,8 @@ launch_agent_in_window() {
 # Create new tmux session with first window
 FIRST_DIR="${SUBDIRS[0]}"
 FIRST_REPO_DIR="$PARENT_DIR/$FIRST_DIR"
-tmux new-session -d -s "$SESSION_NAME" -n "$FIRST_DIR"
-launch_agent_in_window "$SESSION_NAME:$FIRST_DIR" "$FIRST_REPO_DIR"
+TARGET="$(tmux new-session -d -P -F '#{pane_id}' -s "$SESSION_NAME" -n "$FIRST_DIR")"
+launch_agent_in_window "$TARGET" "$FIRST_REPO_DIR"
 
 # Create additional windows for remaining subdirectories
 for i in "${!SUBDIRS[@]}"; do
@@ -151,8 +153,8 @@ for i in "${!SUBDIRS[@]}"; do
 
     SUBDIR="${SUBDIRS[$i]}"
     REPO_DIR="$PARENT_DIR/$SUBDIR"
-    tmux new-window -t "$SESSION_NAME" -n "$SUBDIR"
-    launch_agent_in_window "$SESSION_NAME:$SUBDIR" "$REPO_DIR"
+    TARGET="$(tmux new-window -P -F '#{pane_id}' -t "$SESSION_NAME" -n "$SUBDIR")"
+    launch_agent_in_window "$TARGET" "$REPO_DIR"
 done
 
 # Attach to the tmux session
